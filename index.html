@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音声入力フォーム</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+        .buttons {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            flex-grow: 1;
+        }
+        #start-recognition {
+            background-color: #28a745;
+            color: white;
+        }
+        #start-recognition:hover {
+            background-color: #218838;
+        }
+        #send-data {
+            background-color: #007bff;
+            color: white;
+        }
+        #send-data:hover {
+            background-color: #0069d9;
+        }
+        .status {
+            margin-top: 15px;
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>音声入力フォーム</h1>
+    <label for="username">ユーザー名:</label>
+    <input type="text" id="username" name="username" required>
+
+    <label for="transcription">文字起こしテキスト:</label>
+    <textarea id="transcription" name="transcription" rows="6" readonly></textarea>
+
+    <div class="buttons">
+        <button id="start-recognition">音声入力開始</button>
+        <button id="send-data" disabled>送信</button>
+    </div>
+
+    <div class="status" id="status-message"></div>
+</div>
+
+<script>
+    const usernameInput = document.getElementById('username');
+    const transcriptionTextarea = document.getElementById('transcription');
+    const startButton = document.getElementById('start-recognition');
+    const sendButton = document.getElementById('send-data');
+    const statusMessage = document.getElementById('status-message');
+
+    // Web Speech APIの利用をチェック
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = 'ja-JP'; // 認識言語を日本語に設定
+    recognition.interimResults = false; // 途中結果を非表示
+    recognition.continuous = false; // 継続的な認識はしない
+
+    // 音声認識が開始された時
+    recognition.onstart = () => {
+        statusMessage.textContent = '音声入力を開始しました。話してください...';
+        startButton.disabled = true;
+        sendButton.disabled = true;
+    };
+
+    // 音声認識の結果が得られた時
+    recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        transcriptionTextarea.value = transcript;
+        statusMessage.textContent = '文字起こしが完了しました。';
+        startButton.disabled = false;
+        sendButton.disabled = false;
+    };
+
+    // 音声認識が終了した時
+    recognition.onend = () => {
+        statusMessage.textContent = '音声入力が終了しました。';
+        startButton.disabled = false;
+        if (transcriptionTextarea.value) {
+            sendButton.disabled = false;
+        }
+    };
+
+    // エラーが発生した時
+    recognition.onerror = (event) => {
+        statusMessage.textContent = `エラーが発生しました: ${event.error}`;
+        startButton.disabled = false;
+        sendButton.disabled = false;
+    };
+
+    // 「音声入力開始」ボタンのクリックイベント
+    startButton.addEventListener('click', () => {
+        if (!usernameInput.value) {
+            alert('ユーザー名を入力してください。');
+            return;
+        }
+        transcriptionTextarea.value = ''; // 既存のテキストをクリア
+        recognition.start();
+    });
+
+    // 「送信」ボタンのクリックイベント
+    sendButton.addEventListener('click', () => {
+        const username = usernameInput.value;
+        const transcription = transcriptionTextarea.value;
+
+        if (!username || !transcription) {
+            alert('ユーザー名と文字起こしテキストの両方を入力または取得してください。');
+            return;
+        }
+
+        const data = {
+            username: username,
+            transcription: transcription
+        };
+
+        statusMessage.textContent = 'データを送信中です...';
+
+        fetch('http://192.168.3.9', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('ネットワークエラーまたはサーバーエラー');
+            }
+            return response.json(); // サーバーからの応答をJSONとして解析
+        })
+        .then(responseData => {
+            statusMessage.textContent = '送信が成功しました。';
+            console.log('Success:', responseData);
+        })
+        .catch(error => {
+            statusMessage.textContent = `送信中にエラーが発生しました: ${error.message}`;
+            console.error('Error:', error);
+        });
+    });
+</script>
+
+</body>
+</html>
